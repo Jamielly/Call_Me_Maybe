@@ -4,9 +4,9 @@
 
 <div align="center">
 
-<img src="assets/call_me_maybe.gif" alt="Constrained decoding: JSON is built token by token while invalid candidates are masked out" width="720"/>
+<img src="assets/call_me_maybe_desperate.gif" alt="Project mascot: an alien desperately trying to get a response from Earth, a running joke on the project's name" width="500"/>
 
-<sub>Illustrative representation of constrained decoding: invalid tokens are masked by type, and the highest-logit valid token is chosen at each free step.</sub>
+<sub>Some prompts just need a valid function call back. Is that too much to ask?</sub>
 
 </div>
 
@@ -98,6 +98,23 @@ The engine works in three stages, all driven by the model's logits.
 
 Token masking is what keeps the output valid: a token outside the allowed pool gets no probability, no matter how high the model scored it.
 
+### Pipeline overview
+
+```mermaid
+flowchart TD
+    A["1. Input & CLI<br/>(src/__main__.py)"] -->|"argparse:<br/>--functions_definition, --input, --output"| B["2. Loading & Schemas<br/>(src/models.py & src/decoder.py)"]
+    B -->|"Validates the function catalog with Pydantic<br/>Initializes Small_LLM_Model (Qwen3-0.6B)"| C["3. Per-prompt inference loop"]
+    C --> D1["User prompt<br/>('Add 20 and 22')"]
+    C --> D2["Function names<br/>(fn_add_numbers, ...)"]
+    D1 --> E["A. Tokenization (encode)"]
+    D2 --> E
+    E --> F["B. LLM inference<br/>model.get_logits_from_input_ids(input_ids)"]
+    F --> G["C. Constrained decoding — the mask<br/>Ignores ~99.99% of the vocabulary<br/>Scores only valid function-name tokens<br/>Picks the highest-scoring deterministic match"]
+    G --> H["D. Parameter extraction & typing<br/>Reads the matched function's ParameterSchema<br/>42 rule: 'number' is forced to float"]
+    H --> I["E. Output validation (Pydantic)<br/>FunctionCallOutput(...).model_dump()"]
+    I --> J["4. Write & finish<br/>json.dump → data/output/function_calls.json"]
+```
+
 ## Design Decisions
 
 - **No constrained-decoding library.** Writing the logit masking by hand makes every rule explicit and testable, and keeps the dependency list small.
@@ -118,7 +135,7 @@ Token masking is what keeps the output valid: a token outside the allowed pool g
 - [mypy documentation](https://mypy.readthedocs.io/en/stable/): strict static type checking.
 - [flake8 documentation](https://flake8.pycqa.org/en/latest/): PEP 8 linting.
 
-### AI usage
+## AI Usage
 
 In line with the 42 guidelines on AI usage, I declare the following uses of AI tools in this project:
 
@@ -132,6 +149,6 @@ The core logic was written by me: constrained decoding, logit masking, vocabular
 
 <div align="center">
 
-<img src="assets/call_me_maybe_desperate.gif" alt="Constrained decoding: JSON is built token by token while invalid candidates are masked out" width="720"/>
+<img src="assets/call_me_maybe.gif" alt="Project mascot: an alien trying to phone Earth — the pun behind the project's name" width="500"/>
 
 </div>
