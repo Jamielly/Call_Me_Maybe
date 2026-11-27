@@ -6,7 +6,7 @@
 #    By: jamsilva <jamsilva@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/12 09:54:50 by jamsilva          #+#    #+#              #
-#    Updated: 2026/11/18 12:35:22 by jamsilva         ###   ########.fr        #
+#    Updated: 2026/11/23 18:20:52 by jamsilva         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -50,6 +50,9 @@ clean:
 
 fclean: clean
 	rm -rf data/output/ .venv
+
+cache:
+	export UV_CACHE_DIR="/home/jamsilva/sgoinfre/uv-cache"
 
 re:	fclean all
 

@@ -3,7 +3,7 @@
 import json
 from typing import Dict, List
 
-from llm_sdk.small_llm_model import Small_LLM_Model
+from llm_sdk import Small_LLM_Model
 from src.models import FunctionCallOutput, FunctionDefinition, ParamValue
 
 
