@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+import traceback
 from typing import Any, Dict, List
 
 from pydantic import ValidationError
@@ -34,7 +35,35 @@ def parse_args() -> argparse.Namespace:
         default="data/output/function_calls.json",
         help="Path to output JSON file",
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Print full traceback on error",
+    )
     return parser.parse_args()
+
+
+def load_test_prompts(input_path: str) -> List[Dict[str, Any]]:
+    """Load and validate input test prompts JSON file."""
+    with open(input_path, "r", encoding="utf-8") as f:
+        data: Any = json.load(f)
+
+    if not isinstance(data, list):
+        raise ValueError("Input file must contain a JSON array of prompts.")
+
+    valid_items: List[Dict[str, Any]] = []
+    for idx, item in enumerate(data):
+        if not isinstance(item, dict) or "prompt" not in item:
+            raise ValueError(
+                f"Invalid prompt entry at index {idx}: missing 'prompt' key."
+            )
+        if not isinstance(item["prompt"], str):
+            raise ValueError(
+                f"Invalid prompt at index {idx}: 'prompt' must be a string."
+            )
+        valid_items.append(item)
+
+    return valid_items
 
 
 def main() -> None:
@@ -42,16 +71,12 @@ def main() -> None:
     args = parse_args()
 
     try:
-        with open(args.input, "r", encoding="utf-8") as f:
-            test_prompts: List[Dict[str, Any]] = json.load(f)
-
+        test_prompts = load_test_prompts(args.input)
         decoder = ConstrainedDecoder(args.functions_definition)
 
         results: List[Dict[str, Any]] = []
         for item in test_prompts:
-            prompt = item.get("prompt", "")
-            if not prompt:
-                continue
+            prompt = item["prompt"]
             prediction = decoder.predict(prompt)
             results.append(prediction.model_dump())
 
@@ -70,8 +95,17 @@ def main() -> None:
         KeyError,
         OSError,
         ValidationError,
+        ValueError,
+        TypeError,
     ) as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        if args.debug:
+            traceback.print_exc()
+        sys.exit(1)
+    except Exception as exc:
+        print(f"Unexpected error: {exc}", file=sys.stderr)
+        if args.debug:
+            traceback.print_exc()
         sys.exit(1)
 
 
