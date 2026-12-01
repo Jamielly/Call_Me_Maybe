@@ -1,7 +1,7 @@
 """Constrained decoding engine integrated with Pydantic models."""
 
 import json
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from llm_sdk import Small_LLM_Model
 from src.models import FunctionCallOutput, FunctionDefinition, ParamValue
@@ -11,8 +11,14 @@ class ConstrainedDecoder:
     """Constrained decoding engine for 42 Call Me Maybe."""
 
     def __init__(self, functions_def_path: str) -> None:
+        """Initialize decoder with validated function definitions."""
         with open(functions_def_path, "r", encoding="utf-8") as f:
-            raw_functions = json.load(f)
+            raw_functions: Any = json.load(f)
+
+        if not isinstance(raw_functions, list) or not raw_functions:
+            raise ValueError(
+                "Functions definition file must contain a non-empty list."
+            )
 
         self.functions: List[FunctionDefinition] = [
             FunctionDefinition(**fn) for fn in raw_functions
@@ -23,31 +29,55 @@ class ConstrainedDecoder:
 
         self.model = Small_LLM_Model()
         self.vocab: Dict[int, str] = self._load_vocab()
-        self.string_tokens = self._get_string_tokens()
-        self.number_tokens = self._get_number_tokens(allow_float=True)
-        self.integer_tokens = self._get_number_tokens(allow_float=False)
+        self.decoded_vocab: Dict[int, str] = {
+            tid: self.model.decode([tid])
+            for tid in self.vocab
+            if tid < 151643
+        }
+        self.string_tokens: List[int] = self._get_string_tokens()
+        self.number_tokens: List[int] = self._get_number_tokens(
+            allow_float=True
+        )
+        self.integer_tokens: List[int] = self._get_number_tokens(
+            allow_float=False
+        )
 
     def _load_vocab(self) -> Dict[int, str]:
         """Load token ID to string mapping from model vocabulary."""
         vocab_path = self.model.get_path_to_vocab_file()
         with open(vocab_path, "r", encoding="utf-8") as f:
-            raw_vocab = json.load(f)
-        if isinstance(next(iter(raw_vocab.keys())), str):
-            return {int(v): k for k, v in raw_vocab.items()}
-        return {int(k): v for k, v in raw_vocab.items()}
+            raw_vocab: Dict[str, Any] = json.load(f)
+
+        first_key = next(iter(raw_vocab.keys()))
+        if isinstance(first_key, str) and not first_key.isdigit():
+            return {int(v): str(k) for k, v in raw_vocab.items()}
+        return {int(k): str(v) for k, v in raw_vocab.items()}
 
     def _encode_clean(self, text: str) -> List[int]:
-        """Encode text filtering out Qwen special tokens."""
-        return [t for t in self.model.encode(text) if t < 151643]
+        """Encode text into a flat Python List[int] without special tokens."""
+        encoded: Any = self.model.encode(text)
+        tokens: List[int]
+
+        if hasattr(encoded, "tolist"):
+            raw: Any = encoded.tolist()
+            if isinstance(raw, list) and raw and isinstance(raw[0], list):
+                tokens = [int(t) for t in raw[0]]
+            elif isinstance(raw, list):
+                tokens = [int(t) for t in raw]
+            else:
+                tokens = [int(raw)]
+        else:
+            tokens = [int(t) for t in encoded]
+
+        return [t for t in tokens if t < 151643]
 
     def _get_string_tokens(self) -> List[int]:
         """Filter safe tokens for JSON string values."""
         allowed: List[int] = []
-        for tid in self.vocab:
-            if tid >= 151643:
+        for tid, decoded in self.decoded_vocab.items():
+            if not decoded:
                 continue
-            decoded = self.model.decode([tid])
-            if any(ch in decoded for ch in ("\n", "\r", "\\")):
+            if any(ord(ch) < 32 or ch == "\\" for ch in decoded):
                 continue
             if '"' in decoded and decoded != '"':
                 continue
@@ -55,19 +85,49 @@ class ConstrainedDecoder:
         return allowed
 
     def _get_number_tokens(self, allow_float: bool) -> List[int]:
-        """Filter tokens containing only digits, minus sign, or dot."""
+        """Filter tokens containing only valid numeric characters."""
         valid_chars = set("0123456789-")
         if allow_float:
             valid_chars.add(".")
 
         allowed: List[int] = []
-        for tid in self.vocab:
-            if tid >= 151643:
+        for tid, decoded in self.decoded_vocab.items():
+            if not decoded or not all(c in valid_chars for c in decoded):
                 continue
-            decoded = self.model.decode([tid])
-            if decoded and all(c in valid_chars for c in decoded):
-                allowed.append(tid)
+            if decoded.count("-") > 1 or ("-" in decoded and decoded[0] != "-"):
+                continue
+            if decoded.count(".") > 1:
+                continue
+            allowed.append(tid)
         return allowed
+
+    def _select_from_candidates(
+        self,
+        current_ids: List[int],
+        candidates: Dict[str, List[int]],
+    ) -> str:
+        """Select one key from candidates using constrained prefix decoding."""
+        step = 0
+        active = dict(candidates)
+
+        while len(active) > 1:
+            logits = self.model.get_logits_from_input_ids(current_ids)
+            next_tokens = {
+                toks[step] for toks in active.values() if step < len(toks)
+            }
+            if not next_tokens:
+                break
+
+            best_token = max(next_tokens, key=lambda t: logits[t])
+            current_ids.append(best_token)
+            active = {
+                key: toks
+                for key, toks in active.items()
+                if step < len(toks) and toks[step] == best_token
+            }
+            step += 1
+
+        return next(iter(active.keys()))
 
     def predict_function_name(self, user_prompt: str) -> str:
         """Select function name using token-by-token prefix tree."""
@@ -82,28 +142,25 @@ class ConstrainedDecoder:
         )
         current_ids = self._encode_clean(prompt_text)
         candidates: Dict[str, List[int]] = {
-            fn.name: self._encode_clean(f" {fn.name}") for fn in self.functions
+            fn.name: self._encode_clean(f" {fn.name}\n")
+            for fn in self.functions
         }
+        return self._select_from_candidates(current_ids, candidates)
 
-        step = 0
-        while len(candidates) > 1:
-            logits = self.model.get_logits_from_input_ids(current_ids)
-            next_tokens = {
-                toks[step] for toks in candidates.values() if step < len(toks)
-            }
-            if not next_tokens:
-                break
-
-            best_token = max(next_tokens, key=lambda t: logits[t])
-            current_ids.append(best_token)
-            candidates = {
-                name: toks
-                for name, toks in candidates.items()
-                if step < len(toks) and toks[step] == best_token
-            }
-            step += 1
-
-        return next(iter(candidates.keys()))
+    def _generate_enum_value(
+        self,
+        current_ids: List[int],
+        allowed_values: List[Any],
+    ) -> ParamValue:
+        """Restrict generation to predefined enum values."""
+        serialized_map: Dict[str, Any] = {
+            json.dumps(val): val for val in allowed_values
+        }
+        candidates: Dict[str, List[int]] = {
+            key: self._encode_clean(key) for key in serialized_map
+        }
+        chosen_key = self._select_from_candidates(current_ids, candidates)
+        return serialized_map[chosen_key]
 
     def _generate_string_value(self, current_ids: List[int]) -> str:
         """Generate JSON string value until closing quote is chosen."""
@@ -114,40 +171,50 @@ class ConstrainedDecoder:
             logits = self.model.get_logits_from_input_ids(current_ids)
             best_token = max(self.string_tokens, key=lambda t: logits[t])
             current_ids.append(best_token)
-            if self.model.decode([best_token]) == '"':
+            if self.decoded_vocab.get(best_token) == '"':
                 break
             generated.append(best_token)
 
         return self.model.decode(generated)
 
     def _generate_number_value(
-        self, current_ids: List[int], is_float: bool
+        self,
+        current_ids: List[int],
+        is_float: bool,
     ) -> ParamValue:
         """Generate valid int or float until delimiter token is chosen."""
-        allowed = self.number_tokens if is_float else self.integer_tokens
+        base_tokens = self.number_tokens if is_float else self.integer_tokens
         delimiters = self._encode_clean(",") + self._encode_clean("}")
         raw_num = ""
 
         for step in range(20):
+            valid_pool: List[int] = []
+            for tid in base_tokens:
+                tok = self.decoded_vocab[tid]
+                if step > 0 and "-" in tok:
+                    continue
+                if "." in tok and ("." in raw_num or not is_float):
+                    continue
+                valid_pool.append(tid)
+
+            can_stop = bool(raw_num) and raw_num[-1].isdigit()
+            pool = valid_pool + delimiters if can_stop else valid_pool
+            if not pool:
+                break
+
             logits = self.model.get_logits_from_input_ids(current_ids)
-            pool = allowed if step == 0 else allowed + delimiters
             best_token = max(pool, key=lambda t: logits[t])
 
             if best_token in delimiters:
                 break
 
-            decoded = self.model.decode([best_token])
-            if "." in decoded and ("." in raw_num or not is_float):
-                break
-            if "-" in decoded and len(raw_num) > 0:
-                break
-
-            raw_num += decoded
+            raw_num += self.decoded_vocab[best_token]
             current_ids.append(best_token)
 
-        if not raw_num or raw_num in ("-", ".", "-."):
+        try:
+            return float(raw_num) if is_float else int(raw_num)
+        except ValueError:
             return 0.0 if is_float else 0
-        return float(raw_num) if is_float else int(raw_num)
 
     def _generate_boolean_value(self, current_ids: List[int]) -> bool:
         """Force strict choice between true and false tokens."""
@@ -178,12 +245,19 @@ class ConstrainedDecoder:
         for idx, (param_name, schema) in enumerate(items):
             current_ids.extend(self._encode_clean(f'"{param_name}": '))
 
-            if schema.type == "integer":
-                val: ParamValue = self._generate_number_value(
+            enum_values = getattr(schema, "enum", None)
+            if enum_values:
+                val: ParamValue = self._generate_enum_value(
+                    current_ids, list(enum_values)
+                )
+            elif schema.type == "integer":
+                val = self._generate_number_value(
                     current_ids, is_float=False
                 )
             elif schema.type == "number":
-                val = self._generate_number_value(current_ids, is_float=True)
+                val = self._generate_number_value(
+                    current_ids, is_float=True
+                )
             elif schema.type == "boolean":
                 val = self._generate_boolean_value(current_ids)
             else:
@@ -201,5 +275,6 @@ class ConstrainedDecoder:
             name=fn_name,
             parameters=extracted,
         )
-        result.normalize(fn_def)
+        if hasattr(result, "normalize"):
+            result.normalize(fn_def)
         return result
