@@ -2,14 +2,6 @@
 
 # Call Me Maybe
 
-<div align="center">
-
-<img src="assets/call_me_maybe_desperate.gif" alt="Project mascot: an alien desperately trying to get a response from Earth, a running joke on the project's name" width="500"/>
-
-<sub>Some prompts just need a valid function call back. Is that too much to ask?</sub>
-
-</div>
-
 A deterministic, type-safe function calling engine written in Python. It turns natural language prompts into structured, machine-executable JSON function calls, using constrained decoding over a local Small Language Model (`Qwen/Qwen3-0.6B`).
 
 ## Illustration
