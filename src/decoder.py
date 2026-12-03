@@ -3,7 +3,7 @@
 import json
 from typing import Any, Dict, List
 
-from llm_sdk import Small_LLM_Model
+from llm_sdk import Small_LLM_Model  # type: ignore[attr-defined]
 from src.models import FunctionCallOutput, FunctionDefinition, ParamValue
 
 
@@ -77,9 +77,7 @@ class ConstrainedDecoder:
         for tid, decoded in self.decoded_vocab.items():
             if not decoded:
                 continue
-            if any(ord(ch) < 32 or ch == "\\" for ch in decoded):
-                continue
-            if '"' in decoded and decoded != '"':
+            if any(ord(ch) < 32 for ch in decoded):
                 continue
             allowed.append(tid)
         return allowed
@@ -94,7 +92,9 @@ class ConstrainedDecoder:
         for tid, decoded in self.decoded_vocab.items():
             if not decoded or not all(c in valid_chars for c in decoded):
                 continue
-            if decoded.count("-") > 1 or ("-" in decoded and decoded[0] != "-"):
+            if decoded.count("-") > 1 or (
+                "-" in decoded and decoded[0] != "-"
+            ):
                 continue
             if decoded.count(".") > 1:
                 continue
@@ -153,7 +153,7 @@ class ConstrainedDecoder:
         allowed_values: List[Any],
     ) -> ParamValue:
         """Restrict generation to predefined enum values."""
-        serialized_map: Dict[str, Any] = {
+        serialized_map: Dict[str, ParamValue] = {
             json.dumps(val): val for val in allowed_values
         }
         candidates: Dict[str, List[int]] = {
@@ -163,19 +163,41 @@ class ConstrainedDecoder:
         return serialized_map[chosen_key]
 
     def _generate_string_value(self, current_ids: List[int]) -> str:
-        """Generate JSON string value until closing quote is chosen."""
+        """Generate JSON string value until unescaped closing quote."""
         current_ids.extend(self._encode_clean('"'))
-        generated: List[int] = []
+        start_len = len(current_ids)
+        raw = ""
 
         for _ in range(100):
             logits = self.model.get_logits_from_input_ids(current_ids)
             best_token = max(self.string_tokens, key=lambda t: logits[t])
+            piece = self.decoded_vocab.get(best_token, "")
+            raw += piece
             current_ids.append(best_token)
-            if self.decoded_vocab.get(best_token) == '"':
-                break
-            generated.append(best_token)
 
-        return self.model.decode(generated)
+            escaped = False
+            end_idx = -1
+            for i, ch in enumerate(raw):
+                if escaped:
+                    escaped = False
+                    continue
+                if ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    end_idx = i
+                    break
+
+            if end_idx != -1:
+                raw = raw[:end_idx]
+                del current_ids[start_len:]
+                current_ids.extend(self._encode_clean(f'{raw}"'))
+                break
+
+        try:
+            decoded_val: Any = json.loads(f'"{raw}"')
+            return str(decoded_val)
+        except json.JSONDecodeError:
+            return raw
 
     def _generate_number_value(
         self,
@@ -231,11 +253,23 @@ class ConstrainedDecoder:
         """Run full constrained decoding pipeline and return typed output."""
         fn_name = self.predict_function_name(user_prompt)
         fn_def = self.functions_by_name[fn_name]
+        params_desc = "\n".join(
+            f"- {name} ({schema.type}): {getattr(schema, 'description', '')}"
+            for name, schema in fn_def.parameters.items()
+        )
 
         context_text = (
-            f'User request: "{user_prompt}"\n'
+            "Extract exact argument values from the user request as JSON.\n"
+            "Rules:\n"
+            "- Use real values from the request, never type names.\n"
+            "- Preserve exact letter casing from the user request.\n"
+            "- For regex arguments, write a general pattern (e.g. \\d+),\n"
+            "  not a single literal match.\n"
+            "- For replacement text, use a single replacement unit.\n"
             f"Function: {fn_name}\n"
             f"Description: {fn_def.description}\n"
+            f"Parameters:\n{params_desc}\n"
+            f'User request: "{user_prompt}"\n'
             "Arguments JSON:\n{"
         )
         current_ids = self._encode_clean(context_text)

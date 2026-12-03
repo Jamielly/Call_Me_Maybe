@@ -6,14 +6,14 @@
 #    By: jamsilva <jamsilva@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/12 09:54:50 by jamsilva          #+#    #+#              #
-#    Updated: 2026/11/23 18:20:52 by jamsilva         ###   ########.fr        #
+#    Updated: 2026/12/03 16:55:31 by jamsilva         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 
 ARGS = --functions_definition data/input/functions_definition.json \
 	--input data/input/function_calling_tests.json \
-	--output data/output/function_calling_results.json
+	--output data/output/function_calls.json
 
 MYPY_FLAGS = --warn-return-any --warn-unused-ignores --ignore-missing-imports \
 	--disallow-untyped-defs --check-untyped-defs
@@ -33,13 +33,13 @@ run:
 debug:
 			uv run python -m pdb -m src $(ARGS)
 
-lint: 
-			uv run flake8 .
-			uv run mypy . $(MYPY_FLAGS)
-			
+lint:
+	uv run flake8 src
+	uv run mypy src $(MYPY_FLAGS)
+
 lint-strict:
-			uv run flake8 .
-			uv run mypy . --strict
+	uv run flake8 src
+	uv run mypy --strict --ignore-missing-imports src
 
 clean:
 			find . -type d -name "__pycache__" -exec rm -rf {} +

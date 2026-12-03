@@ -14,6 +14,7 @@ class ParameterSchema(BaseModel):
 
     type: str
     description: Optional[str] = None
+    enum: Optional[list[ParamValue]] = None
 
 
 class FunctionDefinition(BaseModel):
