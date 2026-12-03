@@ -12,6 +12,10 @@
 
 A deterministic, type-safe function calling engine written in Python. It turns natural language prompts into structured, machine-executable JSON function calls, using constrained decoding over a local Small Language Model (`Qwen/Qwen3-0.6B`).
 
+## Illustration
+
+<img src="assets/rede_neural_decodificacao.gif" width="450" alt="ft_call_me_maybe"/>
+
 ## Description
 
 Small Language Models (SLMs) can understand what a user wants, but when they generate freely they often produce invalid JSON or values that break the parameter schema.
