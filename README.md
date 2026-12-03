@@ -14,7 +14,11 @@ A deterministic, type-safe function calling engine written in Python. It turns n
 
 ## Illustration
 
+<div align="center">
+  
 <img src="assets/rede_neural_decodificacao.gif" width="450" alt="ft_call_me_maybe"/>
+
+</div>
 
 ## Description
 
