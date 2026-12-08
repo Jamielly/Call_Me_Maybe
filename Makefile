@@ -58,5 +58,3 @@ cache:
 re:	fclean all
 
 .PHONY: all install run debug clean fclean re lint lint-strict cache
-
-.PHONY: all install run debug clean fclean re lint lint-strict
