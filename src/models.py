@@ -43,3 +43,4 @@ class FunctionCallOutput(BaseModel):
                     self.parameters[key] = float(self.parameters[key])
                 elif schema.type == "integer":
                     self.parameters[key] = int(float(self.parameters[key]))
+
