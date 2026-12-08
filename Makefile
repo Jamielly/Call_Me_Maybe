@@ -51,9 +51,8 @@ clean:
 fclean: clean
 	rm -rf data/output/ .venv
 
-cache:
-	@echo "UV_CACHE_DIR: $(UV_CACHE_DIR)"
-	@echo "HF_HOME: $(HF_HOME)"
+clean-cache:
+	rm -rf $(CURDIR)/.cache
 
 re:	fclean all
 
