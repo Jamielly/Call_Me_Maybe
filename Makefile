@@ -49,7 +49,7 @@ clean:
 			rm -rf data/output/
 
 fclean: clean
-	rm -rf data/output/ .venv
+	rm -rf .venv
 
 clean-cache:
 	rm -rf $(CURDIR)/.cache
