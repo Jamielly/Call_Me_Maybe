@@ -2,6 +2,11 @@
 
 # Call Me Maybe
 
+<p align="center">
+  <img src="https://img.shields.io/badge/STATUS-PASSED-2ea043?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/SCORE-10%2F11_(90.9%25)-2ea043?style=for-the-badge"/>
+</p>
+
 A deterministic, type-safe function calling engine written in Python. It turns natural language prompts into structured, machine-executable JSON function calls, using constrained decoding over a local Small Language Model (`Qwen/Qwen3-0.6B`).
 
 ## Illustration
@@ -62,6 +67,30 @@ Check PEP 8 compliance and strict static typing, as required by the 42 norm:
 uv run flake8 src
 uv run mypy --strict src
 ```
+
+## Evaluation Results
+
+The project was evaluated against the 42 grading suite with the following outcome:
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Result-PASSED-2ea043?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Score-10%2F11-2ea043?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Percentage-90.9%25-2ea043?style=flat-square"/>
+</p>
+
+<details>
+<summary>Raw grader output</summary>
+
+```text
++============================================+
+|                                            |
+|                   PASSED                   |
+|            SCORE: 10/11 (90.9%)            |
+|                                            |
++============================================+
+```
+
+</details>
 
 ## Project Structure
 
