@@ -67,23 +67,19 @@ uv run mypy --strict src
 
 ```text
 call_me_maybe/
-├── Makefile
-├── pyproject.toml
-├── README.md
-├── llm_sdk/
-│   └── small_llm_model.py
+├── pyproject.toml                       # Dependências (pydantic, numpy) gerenciadas pelo uv
+├── uv.lock                              # Trava de versões para reprodutibilidade no uv sync
+├── README.md                            # Documentação do projeto
+├── llm_sdk/                             # Pacote base fornecido pela 42 (Small_LLM_Model)
 ├── data/
-│   ├── input/
-│   │   ├── functions_definition.json
-│   │   └── function_calling_tests.json
-│   └── output/
-│       └── function_calls.json
-└── src/
-    ├── __init__.py
-    ├── __main__.py
-    ├── decoder.py
-    ├── main.py
-    └── models.py
+│   └── input/                           # Arquivos de entrada
+│       ├── functions_definition.json
+│       └── function_calling_tests.json
+└── src/                                 # Código principal (executado via uv run python -m src)
+    ├── __init__.py                      # Inicializa src como pacote Python
+    ├── __main__.py                      # Ponto de entrada CLI, orquestração e tratamento de erros
+    ├── models.py                        # Schemas Pydantic para validação de entrada e saída
+    └── decoder.py                       # Integração com a LLM e Constrained Decoding
 ```
 
 ## Algorithm: Constrained Decoding
