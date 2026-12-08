@@ -193,21 +193,14 @@ class ConstrainedDecoder:
                 del current_ids[start_len:]
                 current_ids.extend(self._encode_clean(f'{raw}"'))
                 break
-            # REALIZAR MAIS TESTES NESSE TRECHO!!!!!!
-            if "\\\\" in raw or '\\"' in raw:
+
+        if "\\\\" in raw or '\\"' in raw:
             try:
                 decoded_val: Any = json.loads(f'"{raw}"')
                 return str(decoded_val)
             except json.JSONDecodeError:
                 pass
         return raw.replace('\\"', '"')
-        # -----------------------------------------------
-
-        try:
-            decoded_val: Any = json.loads(f'"{raw}"')
-            return str(decoded_val)
-        except json.JSONDecodeError:
-            return raw
 
     def _generate_number_value(
         self,
@@ -263,7 +256,7 @@ class ConstrainedDecoder:
         """Run full constrained decoding pipeline and return typed output."""
         fn_name = self.predict_function_name(user_prompt)
         fn_def = self.functions_by_name[fn_name]
-       params_desc = "\n".join(
+        params_desc = "\n".join(
             f"- {name} ({schema.type}): {schema.description or ''}"
             for name, schema in fn_def.parameters.items()
         )
@@ -273,19 +266,24 @@ class ConstrainedDecoder:
             "Extract exact argument values from the user request as JSON.\n"
             "Rules:\n"
             "- Use real values from the request, never type names.\n"
-            "- Copy literal text and templates verbatim; stop immediately "
-            "at the end of the target text.\n"
-            "- Preserve exact letter casing and escape inner quotes as \\\".\n"
+            "- Copy substrings verbatim with exact uppercase and lowercase "
+            "letters; never capitalize lowercase names.\n"
+            "- Stop immediately at the end of the target text and escape "
+            "inner quotes as \\\".\n"
             "- For regex arguments, write a general character pattern "
             "(e.g. \\\\d+), not a single literal match.\n"
             "- For replacement text, use a single replacement character "
-            "or word without duplicating symbols.\n"
+            "or word without duplicating symbols.\n\n"
+            "Example:\n"
+            'User request: "Say hi to alice"\n'
+            'Arguments JSON:\n{"person": "alice"}\n\n'
             f"Function: {fn_name}\n"
             f"Description: {fn_def.description}\n"
             f"Parameters:\n{params_desc}\n"
             f"User request: {safe_prompt}\n"
             "Arguments JSON:\n{"
         )
+
         current_ids = self._encode_clean(context_text)
         extracted: Dict[str, ParamValue] = {}
 
