@@ -6,7 +6,7 @@
 #    By: jamsilva <jamsilva@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2026/11/12 09:54:50 by jamsilva          #+#    #+#              #
-#    Updated: 2026/12/03 16:55:31 by jamsilva         ###   ########.fr        #
+#    Updated: 2026/12/08 15:20:46 by jamsilva         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -52,8 +52,11 @@ fclean: clean
 	rm -rf data/output/ .venv
 
 cache:
-	export UV_CACHE_DIR="/home/jamsilva/sgoinfre/uv-cache"
+	@echo "UV_CACHE_DIR: $(UV_CACHE_DIR)"
+	@echo "HF_HOME: $(HF_HOME)"
 
 re:	fclean all
+
+.PHONY: all install run debug clean fclean re lint lint-strict cache
 
 .PHONY: all install run debug clean fclean re lint lint-strict
