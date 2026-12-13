@@ -38,9 +38,13 @@ class FunctionCallOutput(BaseModel):
     def normalize(self, func_def: FunctionDefinition) -> None:
         """Ensure number parameters are float and integer are int."""
         for key, schema in func_def.parameters.items():
-            if key in self.parameters:
+            if key not in self.parameters:
+                continue
+            try:
                 if schema.type == "number":
                     self.parameters[key] = float(self.parameters[key])
                 elif schema.type == "integer":
                     self.parameters[key] = int(float(self.parameters[key]))
+            except (ValueError, TypeError):
+                self.parameters[key] = 0.0 if schema.type == "number" else 0
 
