@@ -155,7 +155,7 @@ class ConstrainedDecoder:
         """Restrict generation to predefined enum values."""
         serialized_map: Dict[str, ParamValue] = {
             json.dumps(val): val for val in allowed_values
-            if isinstance(val, (str, str, float, bool))
+            if isinstance(val, (str, float, bool))
         }
         candidates: Dict[str, List[int]] = {
             key: self._encode_clean(key) for key in serialized_map
