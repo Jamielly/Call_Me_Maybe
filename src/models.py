@@ -47,4 +47,3 @@ class FunctionCallOutput(BaseModel):
                     self.parameters[key] = int(float(self.parameters[key]))
             except (ValueError, TypeError):
                 self.parameters[key] = 0.0 if schema.type == "number" else 0
-
